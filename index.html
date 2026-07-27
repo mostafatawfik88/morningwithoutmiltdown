@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Morning Loop Launcher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cream: '#FDF8F3',
+                        olive: {
+                            100: '#E8ECE3',
+                            400: '#8A9A73',
+                            600: '#5C6B47',
+                            700: '#4A5738'
+                        },
+                        terra: {
+                            100: '#FDECE8',
+                            400: '#D98A76',
+                            600: '#C47761',
+                        },
+                        sand: '#F4EFEA',
+                        textDark: '#4A4238',
+                        textLight: '#8A847D'
+                    },
+                    fontFamily: {
+                        sans: ['Nunito', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'soft': '0 8px 30px -4px rgba(0, 0, 0, 0.08)',
+                        'inner-soft': 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDF8F3;
+            color: #4A4238;
+            -webkit-tap-highlight-color: transparent;
+            /* Prevent overscroll bounce on mobile to feel like a native app */
+            overscroll-behavior-y: none; 
+        }
+
+        /* Smooth View Transitions */
+        .view-container {
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: translateY(15px);
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom Soft Checkbox */
+        .custom-checkbox {
+            appearance: none;
+            width: 1.75rem;
+            height: 1.75rem;
+            border: 2px solid #D1D5DB;
+            border-radius: 0.5rem;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s ease-in-out;
+            background-color: white;
+        }
+
+        .custom-checkbox:checked {
+            background-color: #5C6B47;
+            border-color: #5C6B47;
+        }
+
+        .custom-checkbox:checked::after {
+            content: '';
+            position: absolute;
+            left: 32%;
+            top: 15%;
+            width: 35%;
+            height: 55%;
+            border: solid white;
+            border-width: 0 2.5px 2.5px 0;
+            transform: rotate(45deg);
+        }
+
+        /* Toggle Switch */
+        .toggle-checkbox:checked {
+            right: 0;
+            border-color: #5C6B47;
+        }
+        .toggle-checkbox:checked + .toggle-label {
+            background-color: #5C6B47;
+        }
+
+        /* Hide scrollbar for clean look but allow scrolling */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+
+        .card-hover:active {
+            transform: scale(0.97);
+            transition: transform 0.1s;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex justify-center bg-gray-100 selection:bg-olive-100">
+
+    <!-- Mobile App Container -->
+    <div id="app" class="w-full h-full max-w-md bg-cream relative overflow-y-auto overflow-x-hidden shadow-2xl flex flex-col mx-auto">
+        <!-- Dynamic Content Injected Here -->
+    </div>
+
+    <!-- Notification Banner -->
+    <div id="notification-banner" class="fixed top-4 left-1/2 transform -translate-x-1/2 w-11/12 max-w-sm bg-olive-600 text-white p-4 rounded-2xl shadow-lg transition-transform duration-500 -translate-y-40 z-50 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            </div>
+            <div>
+                <p class="font-bold text-sm">Gentle Reminder</p>
+                <p class="text-xs opacity-90 mt-0.5" id="notification-text">Time to return to the loop.</p>
+            </div>
+        </div>
+        <button onclick="dismissNotification()" class="p-2 opacity-80 hover:opacity-100">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+    </div>
+
+    <!-- Custom Modal for Alerts/Confirms -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/30 backdrop-blur-sm z-[100] hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-cream w-full max-w-sm rounded-3xl p-6 shadow-2xl transform scale-95 transition-transform duration-300" id="modal-content-box">
+            <h3 id="modal-title" class="text-xl font-bold text-textDark mb-2"></h3>
+            <p id="modal-desc" class="text-textLight text-sm mb-6"></p>
+            <div class="flex gap-3" id="modal-buttons">
+                <!-- Buttons injected dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CUSTOM SVG ICONS (Hand-drawn aesthetic) ---
+        const SVGS = {
+            hero: `<svg viewBox="0 0 200 120" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Sun -->
+                <circle cx="100" cy="50" r="30" fill="#D98A76" opacity="0.9"/>
+                <!-- Rays -->
+                <path d="M100 10 L100 15 M140 50 L145 50 M100 90 L100 85 M60 50 L55 50 M128 22 L125 25 M72 78 L75 75 M128 78 L125 75 M72 22 L75 25" stroke="#D98A76" stroke-width="3" stroke-linecap="round"/>
+                <!-- Hills -->
+                <path d="M-20 120 Q 50 70 120 120 Z" fill="#EAD4BA" opacity="0.7"/>
+                <path d="M80 120 Q 150 80 220 120 Z" fill="#8A9A73" opacity="0.3"/>
+                <!-- Mug -->
+                <rect x="150" y="80" width="24" height="28" rx="4" fill="#5C6B47"/>
+                <path d="M174 85 Q 182 85 182 92 Q 182 99 174 99" stroke="#5C6B47" stroke-width="4" fill="none"/>
+                <!-- Small heart in mug -->
+                <path d="M159 93 L162 96 L165 93 A 2 2 0 0 0 159 93 Z" fill="#FDF8F3"/>
+                <!-- Plant leaves -->
+                <path d="M30 110 Q 20 80 40 70 Q 35 90 30 110 Z" fill="#5C6B47"/>
+                <path d="M30 110 Q 40 90 55 85 Q 45 100 30 110 Z" fill="#8A9A73"/>
+            </svg>`,
+            body: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Hoodie -->
+                <path d="M30 40 Q 50 20 70 40 L 85 70 L 75 75 L 65 60 L 65 85 L 35 85 L 35 60 L 25 75 L 15 70 Z" fill="#EAD4BA" opacity="0.8"/>
+                <path d="M40 40 Q 50 15 60 40" fill="#D98A76" opacity="0.9"/>
+                <!-- Shoe -->
+                <path d="M30 70 Q 20 70 20 80 L 20 90 L 80 90 L 80 85 Q 80 75 60 70 Z" fill="#8A9A73"/>
+                <path d="M30 70 Q 40 65 50 70" stroke="white" stroke-width="2" fill="none"/>
+                <circle cx="45" cy="80" r="3" fill="white"/>
+                <circle cx="55" cy="80" r="3" fill="white"/>
+            </svg>`,
+            bag: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="25" y="25" width="50" height="60" rx="20" fill="#C47761"/>
+                <rect x="35" y="55" width="30" height="25" rx="8" fill="#D98A76"/>
+                <path d="M35 25 Q 50 5 65 25" stroke="#C47761" stroke-width="6" fill="none" stroke-linecap="round"/>
+                <line x1="30" y1="45" x2="70" y2="45" stroke="#D98A76" stroke-width="3"/>
+            </svg>`,
+            teeth: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Toothbrush -->
+                <rect x="20" y="20" width="8" height="60" rx="4" fill="#D98A76" transform="rotate(-15 20 20)"/>
+                <rect x="18" y="15" width="12" height="15" rx="2" fill="#FDF8F3" transform="rotate(-15 20 20)"/>
+                <!-- Keys -->
+                <circle cx="65" cy="40" r="12" fill="#EAD4BA" stroke="#C47761" stroke-width="4"/>
+                <path d="M65 52 L 65 80 L 75 80 L 75 70 L 65 70" fill="none" stroke="#C47761" stroke-width="4" stroke-linejoin="round"/>
+                <circle cx="65" cy="40" r="4" fill="#FDF8F3"/>
+            </svg>`,
+            door: `<svg viewBox="0 0 100 100" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Door Frame -->
+                <rect x="30" y="20" width="40" height="70" fill="#EAD4BA" stroke="#C47761" stroke-width="3"/>
+                <!-- Panels -->
+                <rect x="36" y="28" width="28" height="25" fill="#FDF8F3" opacity="0.5"/>
+                <rect x="36" y="58" width="28" height="25" fill="#FDF8F3" opacity="0.5"/>
+                <!-- Knob -->
+                <circle cx="62" cy="55" r="3" fill="#C47761"/>
+                <!-- Plant -->
+                <path d="M75 90 L 75 70 Q 85 60 90 75 Q 85 90 75 90 Z" fill="#8A9A73"/>
+                <rect x="72" y="85" width="16" height="15" fill="#D98A76"/>
+                <!-- Mat -->
+                <rect x="20" y="90" width="60" height="6" rx="2" fill="#8A9A73" opacity="0.6"/>
+            </svg>`,
+            heart: `<svg viewBox="0 0 24 24" fill="#D98A76" xmlns="http://www.w3.org/2000/svg"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`,
+            sparkle: `<svg viewBox="0 0 24 24" fill="#EAD4BA" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/></svg>`,
+            checkRing: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`
+        };
+
+        const STORAGE_KEY = 'morning_loop_v3';
+
+        const defaultState = {
+            currentView: 'start',
+            lastActive: null,
+            lastStepId: null,
+            easierModeActive: false,
+            settings: {
+                reminderEnabled: false,
+                reminderTime: '07:10',
+                reminderLabel: 'Morning Loop'
+            },
+            history: [] 
+        };
+
+        let state = { ...defaultState };
+
+        const STEPS = {
+            body: { 
+                id: 'body', 
+                title: 'Body Ready', 
+                svg: SVGS.body, 
+                bgClass: 'bg-[#F2F5ED]', // Very pale olive
+                items: ['Shoes', 'Socks', 'Clothes', 'Jacket'], 
+                easier: 'Just shoes' 
+            },
+            bag: { 
+                id: 'bag', 
+                title: 'Bag Ready', 
+                svg: SVGS.bag, 
+                bgClass: 'bg-[#FDECE8]', // Very pale terra
+                items: ['Backpack', 'Lunch', 'Folder', 'Permission slip'], 
+                easier: 'Just backpack' 
+            },
+            teeth: { 
+                id: 'teeth', 
+                title: 'Teeth + Keys', 
+                svg: SVGS.teeth, 
+                bgClass: 'bg-[#F4EFEA]', // Sand
+                items: ['Brush teeth', 'Grab keys', 'Grab phone'], 
+                easier: 'Just keys' 
+            },
+            door: { 
+                id: 'door', 
+                title: 'Door Check', 
+                svg: SVGS.door, 
+                bgClass: 'bg-[#FDF0E6]', // Warm cream
+                items: ['Look at launch pad', 'Take what leaves with you'], 
+                easier: 'Take what must leave' 
+            }
+        };
+
+        // --- STREAMING_CHUNK:Core Logic & State Management ---
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    state = { ...defaultState, ...JSON.parse(saved) };
+                    if (!Array.isArray(state.history)) state.history = [];
+                }
+            } catch (e) {
+                console.error("Failed to load state", e);
+            }
+        }
+
+        function saveState() {
+            try {
+                state.lastActive = Date.now();
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error("Failed to save state", e);
+            }
+        }
+
+        const appContainer = document.getElementById('app');
+
+        function navigate(viewName, params = {}) {
+            state.currentView = viewName;
+            if (viewName === 'detail' && params.stepId) {
+                state.lastStepId = params.stepId;
+            }
+            // Automatically reset easier mode once the loop is complete
+            if (viewName === 'complete') {
+                state.easierModeActive = false;
+            }
+            saveState();
+            render();
+        }
+
+        function render() {
+            appContainer.innerHTML = ''; 
+            let html = '';
+            switch (state.currentView) {
+                case 'start': html = viewStart(); break;
+                case 'selection': html = viewSelection(); break;
+                case 'detail': html = viewDetail(state.lastStepId); break;
+                case 'easier': html = viewEasier(); break;
+                case 'late': html = viewLate(); break;
+                case 'reminder': html = viewReminder(); break;
+                case 'resume': html = viewResume(); break;
+                case 'complete': html = viewComplete(); break;
+                case 'history': html = viewHistory(); break;
+                default: html = viewStart();
+            }
+            appContainer.innerHTML = html;
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        // Shared Header Component matching the image design
+        const Header = (title, showBack = true, showReminder = true) => `
+            <div class="flex items-center justify-between p-6 w-full z-10 bg-cream/90 backdrop-blur-sm sticky top-0">
+                <div class="w-1/4">
+                ${showBack ? `
+                    <button onclick="goBack()" class="p-2 -ml-2 text-textLight hover:text-textDark transition-colors card-hover">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    </button>
+                ` : ''}
+                </div>
+                <div class="w-2/4 text-center">
+                    ${title ? `<h2 class="font-extrabold text-textDark text-lg tracking-wider uppercase opacity-90">${title}</h2>` : ''}
+                </div>
+                <div class="w-1/4 flex justify-end">
+                ${showReminder ? `
+                    <button onclick="navigate('reminder')" class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-full shadow-sm text-sm border border-sand transition-transform card-hover">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="${state.settings.reminderEnabled ? '#D98A76' : 'none'}" stroke="${state.settings.reminderEnabled ? '#D98A76' : '#8A847D'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                        <span class="font-bold ${state.settings.reminderEnabled ? 'text-textDark' : 'text-textLight'} text-xs">Reminder</span>
+                        ${state.settings.reminderEnabled ? `<span class="relative flex h-2 w-2 ml-0.5">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-terra-400 opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-2 w-2 bg-terra-600"></span>
+                        </span>` : ''}
+                    </button>
+                ` : ''}
+                </div>
+            </div>
+        `;
+
+        function goBack() {
+            const map = {
+                'selection': 'start',
+                'detail': 'selection',
+                'easier': 'detail',
+                'late': 'start',
+                'reminder': 'start',
+                'resume': 'start',
+                'history': 'complete'
+            };
+            navigate(map[state.currentView] || 'start');
+        }
+
+        // --- STREAMING_CHUNK:View Templates (Matching the reference screens) ---
+
+        // Screen 1
+        function viewStart() {
+            return `
+                <div class="view-container flex-1 flex flex-col items-center justify-between pb-12 relative overflow-hidden">
+                    <!-- Leaf decorations -->
+                    <div class="absolute top-10 left-4 opacity-50 w-8 h-8 text-olive-600">
+                        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.09 3.9A4.89 4.89 0 0 0 12 7.26 4.89 4.89 0 0 0 6.91 3.9a4.89 4.89 0 0 0-4.81 4.89c0 5.4 6.84 9.68 9.9 11.08 3.06-1.4 9.9-5.68 9.9-11.08a4.89 4.89 0 0 0-4.81-4.89z"/></svg>
+                    </div>
+                    <div class="absolute bottom-32 right-4 opacity-50 w-12 h-12 text-olive-600 transform rotate-180">
+                         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.09 3.9A4.89 4.89 0 0 0 12 7.26 4.89 4.89 0 0 0 6.91 3.9a4.89 4.89 0 0 0-4.81 4.89c0 5.4 6.84 9.68 9.9 11.08 3.06-1.4 9.9-5.68 9.9-11.08a4.89 4.89 0 0 0-4.81-4.89z"/></svg>
+                    </div>
+
+                    ${Header('', false, false)}
+                    
+                    <div class="flex-1 flex flex-col items-center justify-center px-8 text-center w-full z-10">
+                        <div class="w-56 h-40 mb-2">
+                            ${SVGS.hero}
+                        </div>
+
+                        <h1 class="text-[28px] font-extrabold text-textDark mb-4 leading-tight tracking-tight">Morning feels<br>messy? Start here.</h1>
+                        
+                        <div class="flex items-center justify-center w-6 h-6 mb-2">
+                            ${SVGS.heart}
+                        </div>
+                        
+                        <p class="text-textLight font-medium mb-10 leading-relaxed text-[15px]">
+                            You do not need to catch up.<br>You only need the next step.
+                        </p>
+
+                        <div class="w-full space-y-4">
+                            <button onclick="navigate('selection')" class="w-full bg-olive-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover border border-olive-700">
+                                Show me the next step
+                            </button>
+                            <button onclick="navigate('late')" class="w-full bg-cream border-2 border-terra-600 text-terra-600 font-bold py-[14px] rounded-full text-[17px] card-hover">
+                                I'm already late
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 2
+        function viewSelection() {
+            const cards = Object.values(STEPS).map(step => `
+                <button onclick="navigate('detail', {stepId: '${step.id}'})" class="flex flex-col items-center p-5 bg-white rounded-[24px] shadow-sm border border-sand card-hover">
+                    <div class="w-24 h-24 ${step.bgClass} rounded-[20px] flex items-center justify-center mb-4 p-3 shadow-inner-soft">
+                        ${step.svg}
+                    </div>
+                    <span class="font-bold text-textDark text-[15px]">${step.title}</span>
+                </button>
+            `).join('');
+
+            return `
+                <div class="view-container flex-1 flex flex-col bg-cream">
+                    ${Header('', true, true)}
+                    <div class="px-6 flex-1 flex flex-col">
+                        <h1 class="text-[26px] font-extrabold text-textDark text-center mb-8 leading-tight">Where are you<br>right now?</h1>
+                        <div class="grid grid-cols-2 gap-4 mb-8">
+                            ${cards}
+                        </div>
+                        <div class="mt-auto mb-8 flex justify-center items-center text-textLight text-sm font-medium">
+                            <svg class="w-4 h-4 mr-2 text-olive-600" viewBox="0 0 24 24" fill="currentColor"><path d="M17.09 3.9A4.89 4.89 0 0 0 12 7.26 4.89 4.89 0 0 0 6.91 3.9a4.89 4.89 0 0 0-4.81 4.89c0 5.4 6.84 9.68 9.9 11.08 3.06-1.4 9.9-5.68 9.9-11.08a4.89 4.89 0 0 0-4.81-4.89z"/></svg>
+                            Return to the loop.
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 3
+        function viewDetail(stepId) {
+            const step = STEPS[stepId] || STEPS.body; 
+
+            const displayItems = state.easierModeActive ? [step.easier] : step.items;
+            const items = displayItems.map((item, idx) => `
+                <label class="flex items-center p-4 bg-white rounded-[20px] mb-3 shadow-sm border border-sand cursor-pointer card-hover">
+                    <input type="checkbox" class="custom-checkbox mr-4" id="item-${idx}">
+                    <span class="text-textDark font-bold text-[17px]">${item}</span>
+                </label>
+            `).join('');
+
+            return `
+                <div class="view-container flex-1 flex flex-col bg-cream">
+                    ${Header(step.title, true, true)}
+                    
+                    <div class="px-6 flex-1 flex flex-col">
+                        <div class="flex justify-center mb-8 mt-2 relative">
+                            <div class="w-36 h-36 ${step.bgClass} rounded-full flex items-center justify-center relative p-6 shadow-inner-soft">
+                                <div class="absolute -top-3 right-6 w-8 h-8 transform rotate-12">
+                                    ${SVGS.heart}
+                                </div>
+                                ${step.svg}
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            ${items}
+                        </div>
+
+                        <div class="mt-auto space-y-3 pb-8">
+                            <button onclick="goToNextStep('${step.id}')" class="w-full bg-olive-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover flex items-center justify-center gap-2 border border-olive-700">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> 
+                                Done
+                            </button>
+                            <!-- Skip confidently advances the loop forward, preserving momentum -->
+                            <button onclick="goToNextStep('${step.id}')" class="w-full bg-cream border-2 border-sand text-textDark font-bold py-[14px] rounded-full text-[17px] card-hover">
+                                Skip
+                            </button>
+                            <button onclick="navigate('easier')" class="w-full bg-cream border-2 border-terra-100 text-terra-600 font-bold py-[14px] rounded-full text-[17px] card-hover mt-2">
+                                I need easier
+                            </button>
+                        </div>
+                        
+                        <div class="text-center flex justify-center items-center text-textLight text-[13px] pb-6 font-medium">
+                            <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                            One step is enough to restart.
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 4
+        function viewEasier() {
+            const step = STEPS[state.lastStepId] || STEPS.body;
+
+            return `
+                <div class="view-container flex-1 flex flex-col bg-cream">
+                    ${Header('LOWER THE BAR', true, true)}
+                    <div class="px-6 flex-1 flex flex-col items-center justify-center text-center">
+                        <p class="text-textDark font-bold text-[18px] mb-8 mt-4">What is the smallest version<br>of this step you can do right now?</p>
+                        
+                        <div class="w-full flex flex-col items-center p-8 bg-white rounded-[24px] shadow-sm border border-sand mb-8">
+                            <div class="w-20 h-20 ${step.bgClass} rounded-2xl flex items-center justify-center p-3 mb-6 shadow-inner-soft">
+                                 ${step.svg}
+                            </div>
+                            <h3 class="font-extrabold text-textDark text-[20px] mb-3">${step.title}</h3>
+                            <div class="text-terra-600 font-extrabold text-[20px] bg-terra-100 px-6 py-4 rounded-xl w-full border border-terra-100/50 shadow-sm">${step.easier}</div>
+                        </div>
+
+                        <div class="w-full space-y-3 mt-auto pb-8">
+                            <button onclick="activateEasierMode('${step.id}')" class="w-full bg-olive-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover border border-olive-700">
+                                Do this version
+                            </button>
+                            <button onclick="goBack()" class="w-full bg-cream border-2 border-sand text-textDark font-bold py-[14px] rounded-full text-[17px] card-hover">
+                                Cancel
+                            </button>
+                        </div>
+                        
+                        <div class="text-center flex justify-center items-center text-textLight text-[13px] pb-6 font-medium">
+                            <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                            Small still counts.
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 5
+        function viewLate() {
+            const lateItems = [
+                { id: 'body', title: 'Shoes' },
+                { id: 'bag', title: 'Bag' },
+                { id: 'teeth', title: 'Keys' },
+                { id: 'door', title: 'Leave' }
+            ];
+
+            return `
+                <div class="view-container flex-1 flex flex-col bg-terra-100">
+                    ${Header('LATE MODE', true, true)}
+                    <div class="px-6 flex-1 flex flex-col">
+                        <h2 class="text-center text-textDark font-semibold text-[17px] mb-6">Safe beats perfect. Go.</h2>
+                        
+                        <div class="space-y-3 flex-1">
+                            ${lateItems.map(s => `
+                                <div class="flex items-center gap-4 p-4 bg-white/80 rounded-[20px] shadow-sm border border-white">
+                                    <div class="w-12 h-12 ${STEPS[s.id].bgClass} rounded-[14px] flex items-center justify-center p-2">
+                                         ${STEPS[s.id].svg}
+                                    </div>
+                                    <span class="font-extrabold text-textDark text-[18px]">${s.title}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <div class="pb-10 pt-6 mt-auto">
+                            <button onclick="navigate('complete')" class="w-full bg-terra-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover border border-terra-600">
+                                I'm leaving now
+                            </button>
+                            <div class="text-center flex justify-center items-center text-textLight text-[13px] mt-5 font-medium">
+                                <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                                Restart the loop later without shame.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 6
+        function viewReminder() {
+            return `
+                <div class="view-container flex-1 flex flex-col">
+                    ${Header('', true, false)}
+                    <div class="px-6 flex-1 flex flex-col">
+                        <div class="flex justify-center mb-4">
+                            <div class="w-20 h-20 bg-terra-100 rounded-full flex items-center justify-center text-terra-600">
+                                <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                            </div>
+                        </div>
+                        <h1 class="text-[22px] font-extrabold text-textDark text-center mb-2 uppercase tracking-wide">DAILY MORNING REMINDER</h1>
+                        <p class="text-center text-textLight text-[15px] mb-8 font-medium">Remind me to return to the loop.</p>
+                        
+                        <div class="bg-white rounded-[24px] p-6 shadow-sm border border-sand space-y-6">
+                            <div>
+                                <label class="block text-[13px] font-bold text-textLight mb-2 pl-1 uppercase tracking-wide">Reminder label</label>
+                                <input type="text" id="rem-label" value="${state.settings.reminderLabel}" class="w-full bg-cream border border-sand rounded-xl px-4 py-3.5 text-textDark font-bold focus:outline-none focus:border-olive-400 transition-colors">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-[13px] font-bold text-textLight mb-2 pl-1 uppercase tracking-wide">Time</label>
+                                <div class="flex items-center justify-between bg-cream border border-sand rounded-xl px-4 py-3">
+                                    <input type="time" id="rem-time" value="${state.settings.reminderTime}" class="bg-transparent text-textDark text-[18px] font-extrabold focus:outline-none w-full">
+                                </div>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-3 border-t border-sand">
+                                <span class="font-extrabold text-textDark text-[16px]">Enable Reminder</span>
+                                <div class="relative inline-block w-14 mr-2 align-middle select-none transition duration-200 ease-in">
+                                    <input type="checkbox" id="rem-toggle" name="toggle" class="toggle-checkbox absolute block w-7 h-7 rounded-full bg-white border-4 appearance-none cursor-pointer z-10" ${state.settings.reminderEnabled ? 'checked' : ''}/>
+                                    <label for="rem-toggle" class="toggle-label block overflow-hidden h-7 rounded-full bg-gray-300 cursor-pointer"></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-8 space-y-4">
+                            <button onclick="testNotification()" class="w-full bg-cream border-2 border-olive-600 text-olive-600 font-bold py-3.5 rounded-full flex items-center justify-center gap-2 card-hover text-[16px]">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                                Test Alert
+                            </button>
+                            
+                            <div class="flex items-center justify-center gap-4 p-5 bg-[#F2F5ED] rounded-[20px] text-olive-700 border border-olive-100 relative overflow-hidden">
+                                <div class="absolute -right-2 -top-2 w-10 h-10">${SVGS.sparkle}</div>
+                                <div class="w-8 h-8">${SVGS.checkRing}</div>
+                                <div class="text-[14px]">
+                                    <p class="font-extrabold">Reminder saved.</p>
+                                    <p class="opacity-80 font-medium mt-1 text-[12px] leading-snug">This tool will alert you when notifications are available, and keep your reminder visible here.</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mt-auto pb-8 pt-4 text-center flex justify-center items-center text-textLight text-[13px] font-medium">
+                            <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                            One tiny check-in is enough.
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 7
+        function viewResume() {
+            const stepName = state.lastStepId ? STEPS[state.lastStepId].title : 'Body Ready';
+            const timeFormatted = formatTime(state.settings.reminderTime);
+
+            return `
+                <div class="view-container flex-1 flex flex-col">
+                    <div class="flex-1 flex flex-col items-center justify-center px-8 text-center pt-8">
+                        <div class="w-28 h-28 bg-[#F2F5ED] rounded-full flex items-center justify-center mb-6 relative">
+                             <svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#5C6B47" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+                             <div class="w-6 h-6 absolute -top-1 -right-1">${SVGS.sparkle}</div>
+                             <div class="w-4 h-4 absolute bottom-2 -left-1">${SVGS.sparkle}</div>
+                             <!-- Polished valid Tailwind classes for exact center alignment -->
+                             <div class="w-8 h-8 absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-20">${SVGS.heart}</div>
+                        </div>
+
+                        <h1 class="text-[28px] font-extrabold text-textDark mb-2 tracking-tight">Welcome back.</h1>
+                        <p class="text-textLight font-medium mb-10 text-[16px]">Return where you left off?</p>
+
+                        <div class="w-full bg-white rounded-[24px] p-6 shadow-sm border border-sand text-left mb-8 space-y-3.5">
+                            <p class="text-[15px]"><span class="text-textLight font-medium">Last step:</span> <span class="font-extrabold text-textDark ml-1">${stepName}</span></p>
+                            <p class="text-[15px] flex items-center gap-2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#8A9A73"><path d="M17.09 3.9A4.89 4.89 0 0 0 12 7.26 4.89 4.89 0 0 0 6.91 3.9a4.89 4.89 0 0 0-4.81 4.89c0 5.4 6.84 9.68 9.9 11.08 3.06-1.4 9.9-5.68 9.9-11.08a4.89 4.89 0 0 0-4.81-4.89z"/></svg> 
+                                <span class="text-textLight font-medium">Easier mode:</span> <span class="font-extrabold text-textDark">${state.easierModeActive ? 'On' : 'Off'}</span>
+                            </p>
+                            <p class="text-[15px] flex items-center gap-2">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="#D98A76"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+                                <span class="text-textLight font-medium">Reminder:</span> <span class="font-extrabold text-textDark">${state.settings.reminderEnabled ? timeFormatted : 'Off'}</span>
+                            </p>
+                        </div>
+
+                        <div class="w-full space-y-4">
+                            <button onclick="navigate('selection')" class="w-full bg-olive-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover border border-olive-700">
+                                Continue
+                            </button>
+                            <button onclick="startFresh()" class="w-full bg-cream border-2 border-terra-400 text-terra-600 font-bold py-[14px] rounded-full text-[17px] card-hover">
+                                Start fresh
+                            </button>
+                        </div>
+                    </div>
+                    <div class="pb-10 text-center flex justify-center items-center text-textLight text-[13px] mt-8 px-6 font-medium">
+                        <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                        Your easier mode and reminder are ready.
+                    </div>
+                </div>
+            `;
+        }
+
+        // Screen 8
+        function viewComplete() {
+            return `
+                <div class="view-container flex-1 flex flex-col items-center justify-center px-6 text-center bg-cream relative">
+                    <!-- Top Sparkles -->
+                    <div class="absolute top-20 left-10 w-8 h-8 opacity-70">${SVGS.sparkle}</div>
+                    <div class="absolute top-24 right-12 w-6 h-6 opacity-70">${SVGS.sparkle}</div>
+
+                    <div class="relative mb-8 mt-10">
+                        <div class="w-32 h-32 bg-terra-100 rounded-full flex items-center justify-center p-6 shadow-inner-soft">
+                            ${SVGS.heart}
+                        </div>
+                        <div class="absolute -bottom-4 -right-4 w-12 h-12 text-olive-600">
+                             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.09 3.9A4.89 4.89 0 0 0 12 7.26 4.89 4.89 0 0 0 6.91 3.9a4.89 4.89 0 0 0-4.81 4.89c0 5.4 6.84 9.68 9.9 11.08 3.06-1.4 9.9-5.68 9.9-11.08a4.89 4.89 0 0 0-4.81-4.89z"/></svg>
+                        </div>
+                    </div>
+
+                    <h1 class="text-[30px] font-extrabold text-textDark mb-3 leading-tight tracking-tight">You restarted.<br>That counts.</h1>
+                    
+                    <div class="flex justify-center items-center w-full mb-3">
+                        <div class="w-5 h-5">${SVGS.heart}</div>
+                    </div>
+
+                    <p class="text-textDark font-bold mb-12 text-[17px]">
+                        Small mornings still matter.
+                    </p>
+
+                    <div class="w-full space-y-4 max-w-sm">
+                        <button onclick="navigate('start')" class="w-full bg-olive-600 text-white font-bold py-4 rounded-full text-[17px] shadow-soft card-hover flex items-center justify-center gap-2 border border-olive-700">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                            Back to workbook
+                        </button>
+                        <button onclick="saveHistoryAndShow()" class="w-full bg-white border border-sand text-textDark font-bold py-[14px] rounded-full text-[17px] card-hover flex items-center justify-center gap-2 shadow-sm">
+                            <div class="w-6 h-6 text-olive-600">${SVGS.checkRing}</div>
+                            Save this morning as done
+                        </button>
+                    </div>
+
+                    <!-- Utility Section -->
+                    <div class="mt-12 flex gap-4 font-bold">
+                        <button onclick="exportData()" class="text-[12px] text-textLight hover:text-textDark transition-colors">Export Data</button>
+                        <span class="text-sand">|</span>
+                        <button onclick="document.getElementById('import-file').click()" class="text-[12px] text-textLight hover:text-textDark transition-colors">Import Data</button>
+                        <input type="file" id="import-file" class="hidden" accept=".json" onchange="importData(event)">
+                        <span class="text-sand">|</span>
+                        <button onclick="confirmReset()" class="text-[12px] text-terra-600 hover:text-terra-400 transition-colors">Reset App</button>
+                    </div>
+
+                    <div class="absolute bottom-6 text-center flex justify-center items-center text-textLight text-[13px] w-full left-0 font-medium">
+                        <div class="w-3 h-3 mr-1.5">${SVGS.heart}</div>
+                        Safe beats perfect.
+                    </div>
+                </div>
+            `;
+        }
+
+        // History View (Added Utility)
+        function viewHistory() {
+            const historyList = state.history.slice(-7).reverse().map(ts => {
+                const d = new Date(ts);
+                return `<div class="p-4 bg-white rounded-[20px] mb-3 shadow-sm border border-sand text-left flex justify-between items-center">
+                    <span class="font-extrabold text-textDark">${d.toLocaleDateString()}</span>
+                    <span class="text-textLight font-medium text-[14px]">${d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                </div>`;
+            }).join('');
+
+            return `
+                <div class="view-container flex-1 flex flex-col bg-cream">
+                    ${Header('YOUR WINS', true, false)}
+                    <div class="px-6 flex-1 flex flex-col">
+                        <p class="text-textLight font-medium text-[15px] mb-6 text-center">Last 7 completed mornings</p>
+                        <div class="flex-1 overflow-y-auto">
+                            ${historyList || `
+                                <div class="flex flex-col items-center justify-center mt-12 opacity-60">
+                                    <div class="w-16 h-16 mb-4">${SVGS.heart}</div>
+                                    <p class="text-center font-bold text-textDark">No saved mornings yet.<br>You got this.</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- STREAMING_CHUNK:App Actions & Helpers ---
+
+        function goToNextStep(currentId) {
+            const stepOrder = ['body', 'bag', 'teeth', 'door'];
+            const currentIndex = stepOrder.indexOf(currentId);
+            if (currentIndex >= 0 && currentIndex < stepOrder.length - 1) {
+                navigate('detail', { stepId: stepOrder[currentIndex + 1] });
+            } else {
+                navigate('complete');
+            }
+        }
+
+        function activateEasierMode(stepId) {
+            state.easierModeActive = true;
+            saveState();
+            navigate('detail', {stepId: stepId});
+        }
+
+        function formatTime(timeStr) {
+            if(!timeStr) return '';
+            const [h, m] = timeStr.split(':');
+            const hour = parseInt(h);
+            const ampm = hour >= 12 ? 'PM' : 'AM';
+            const formattedHour = hour % 12 || 12;
+            return `${formattedHour}:${m} ${ampm}`;
+        }
+
+        function startFresh() {
+            state.lastStepId = null;
+            state.easierModeActive = false;
+            navigate('start');
+        }
+
+        function saveHistoryAndShow() {
+            const todayStr = new Date().toDateString();
+            const alreadySavedToday = state.history.some(ts => new Date(ts).toDateString() === todayStr);
+            if(!alreadySavedToday) {
+                state.history.push(Date.now());
+                saveState();
+            }
+            navigate('history');
+        }
+
+        // Custom Modal Logic (Replacing alert/confirm)
+        const modal = document.getElementById('custom-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const modalBtns = document.getElementById('modal-buttons');
+        const modalBox = document.getElementById('modal-content-box');
+
+        function showModal(title, desc, buttonsHtml) {
+            modalTitle.innerText = title;
+            modalDesc.innerText = desc;
+            modalBtns.innerHTML = buttonsHtml;
+            
+            modal.classList.remove('hidden');
+            // Trigger reflow
+            void modal.offsetWidth; 
+            modal.classList.remove('opacity-0');
+            modalBox.classList.remove('scale-95');
+        }
+
+        function hideModal() {
+            modal.classList.add('opacity-0');
+            modalBox.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function confirmReset() {
+            showModal(
+                "Reset all data?",
+                "Are you sure you want to delete all saved settings and history? This cannot be undone.",
+                `<button onclick="hideModal()" class="flex-1 bg-cream border border-sand text-textDark font-bold py-3 rounded-xl">Cancel</button>
+                 <button onclick="executeReset()" class="flex-1 bg-terra-600 text-white font-bold py-3 rounded-xl">Yes, Reset</button>`
+            );
+        }
+
+        function executeReset() {
+            hideModal();
+            localStorage.removeItem(STORAGE_KEY);
+            state = { ...defaultState };
+            navigate('start');
+        }
+
+        function showMessage(title, desc) {
+            showModal(
+                title,
+                desc,
+                `<button onclick="hideModal()" class="w-full bg-olive-600 text-white font-bold py-3 rounded-xl">Okay</button>`
+            );
+        }
+
+        // Bind events dynamically for settings view
+        document.addEventListener('change', (e) => {
+            if(e.target.id === 'rem-toggle') {
+                state.settings.reminderEnabled = e.target.checked;
+                saveState();
+                if(e.target.checked) requestNotificationPermission();
+                render(); // Re-render to update the header reminder icon state
+            }
+            if(e.target.id === 'rem-time') {
+                state.settings.reminderTime = e.target.value;
+                saveState();
+            }
+        });
+        document.addEventListener('input', (e) => {
+            if(e.target.id === 'rem-label') {
+                state.settings.reminderLabel = e.target.value;
+                saveState(); 
+            }
+        });
+
+        // --- STREAMING_CHUNK:Notifications & Reminders ---
+
+        function requestNotificationPermission() {
+            if ("Notification" in window) {
+                if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+                    Notification.requestPermission();
+                }
+            }
+        }
+
+        function showInAppBanner(msg) {
+            const banner = document.getElementById('notification-banner');
+            document.getElementById('notification-text').innerText = msg;
+            banner.classList.remove('-translate-y-40');
+            banner.classList.add('translate-y-0');
+            
+            setTimeout(() => {
+                dismissNotification();
+            }, 5000);
+        }
+
+        function dismissNotification() {
+            const banner = document.getElementById('notification-banner');
+            banner.classList.remove('translate-y-0');
+            banner.classList.add('-translate-y-40');
+        }
+
+        function testNotification() {
+            const msg = state.settings.reminderLabel || "Time to return to the loop.";
+            if ("Notification" in window && Notification.permission === "granted") {
+                new Notification("Morning Loop", { body: msg });
+            }
+            showInAppBanner(msg);
+        }
+
+        // Loop to check time
+        let lastTriggeredDay = null;
+        setInterval(() => {
+            if (state.settings.reminderEnabled) {
+                const now = new Date();
+                const currentDay = now.toDateString();
+                const currentStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                
+                if (currentStr === state.settings.reminderTime && lastTriggeredDay !== currentDay) {
+                    testNotification();
+                    lastTriggeredDay = currentDay;
+                }
+            }
+        }, 30000); 
+
+        // --- STREAMING_CHUNK:Data Utilities & Init ---
+
+        function exportData() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "morning_loop_backup.json");
+            dlAnchorElem.click();
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedState = JSON.parse(e.target.result);
+                    if (importedState && typeof importedState === 'object') {
+                        state = { ...defaultState, ...importedState };
+                        saveState();
+                        showMessage("Success", "Data imported successfully.");
+                        navigate('start');
+                    }
+                } catch (err) {
+                    showMessage("Error", "Error parsing backup file.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function init() {
+            loadState();
+            
+            // Resume logic: if opened within last 12 hours and was on a working step
+            if (state.lastActive) {
+                const hoursSinceActive = (Date.now() - state.lastActive) / (1000 * 60 * 60);
+                if (hoursSinceActive < 12 && state.lastStepId && state.currentView !== 'complete') {
+                    navigate('resume');
+                    return;
+                }
+            }
+            
+            if(state.currentView !== 'start' && state.currentView !== 'resume') {
+                 navigate(state.currentView);
+            } else {
+                 navigate('start');
+            }
+        }
+
+        // Start App
+        init();
+
+    </script>
+</body>
+</html>
